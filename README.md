@@ -62,7 +62,7 @@ flowchart TD
 
 ## Tests and verification
 
-The repository is being prepared with JVM unit tests for detection stabilisation and horizontal position analysis. A GitHub Actions workflow is intended to run the unit-test task on pushes and pull requests. A green CI run only verifies the checks executed in that workflow; it does not establish real-world detection accuracy, device compatibility, accessibility, or safety.
+The repository is being prepared with JVM unit tests for detection stabilisation and horizontal position analysis. **Automated CI is not currently enabled.** A first CI attempt failed because the public repository did not yet contain the Gradle wrapper (`./gradlew`) or Android project files. The workflow was removed rather than leaving a knowingly broken check in place. CI should be re-enabled only after the complete Android source project and wrapper have been published. Even a green CI run would not establish real-world detection accuracy, device compatibility, accessibility, or safety.
 
 No verified field-test results, accuracy benchmark, latency benchmark, battery measurements, or user-study results are currently published. Add genuine screenshots and measured results only after testing the app on physical devices.
 
