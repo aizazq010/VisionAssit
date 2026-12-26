@@ -1,166 +1,90 @@
-<!--
-VisionAssit — project landing page
-Implementation details below were checked against the supplied Android project archive.
--->
-
-<div align="center">
-
 # VisionAssit
 
-### On-device object detection with directional voice feedback for Android
+**An experimental Android computer-vision app for object detection and spoken directional feedback.**
 
-A mobile computer-vision prototype that analyses live camera frames, identifies familiar objects, estimates their horizontal position, and announces selected detections aloud.
+[![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![CameraX](https://img.shields.io/badge/Camera-CameraX-4285F4)](https://developer.android.com/training/camerax)
+[![LiteRT](https://img.shields.io/badge/Inference-LiteRT-34A853)](https://ai.google.dev/edge/litert)
+[![Status](https://img.shields.io/badge/Status-Research%20prototype-orange)](#limitations-and-safety)
 
-<br/>
+VisionAssit is a native Android prototype exploring how a phone camera and on-device machine learning can describe selected objects in the camera view. It detects common object categories, estimates whether each detection is left, centre, or right in the image, and can announce selected results using Android Text-to-Speech.
 
-![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
-![CameraX](https://img.shields.io/badge/Camera-CameraX-4285F4)
-![LiteRT](https://img.shields.io/badge/Inference-LiteRT-34A853)
-![Status](https://img.shields.io/badge/Status-Prototype-orange)
+> **Safety warning:** This is not a certified assistive device. It does not measure distance, detect every obstacle, assess collision risk, or provide safe navigation. Never use it as a replacement for a white cane, guide dog, or established mobility aid. A missing detection does not mean the path is clear.
 
-</div>
+## Current capabilities
 
----
+- Live back-camera analysis using CameraX.
+- YOLO-style object detection through Google AI Edge LiteRT.
+- Image preprocessing to a 640 × 640 model input.
+- Confidence filtering and class-aware non-maximum suppression.
+- Horizontal position labels: **left**, **centre**, and **right**.
+- Frame-to-frame detection and direction stabilisation.
+- Bounding-box overlay with class labels and confidence values.
+- Spoken feedback through Android Text-to-Speech.
 
-## Overview
-
-VisionAssit explores how an Android phone can provide simple, spoken awareness of objects in the camera's field of view. It combines a live CameraX feed with a YOLOv8n model running through LiteRT, then converts selected detections into left, ahead, or right voice announcements.
-
-The current implementation focuses on the **AI Vision module**: camera-frame processing, object detection, horizontal position estimation, detection stabilisation, visual overlays, and text-to-speech feedback.
-
-> **Important:** VisionAssit is a prototype, not a certified mobility aid. It does not measure distance, detect every hazard, or provide safe route guidance. It must not replace a white cane, guide dog, or other established mobility support.
-
-## What it does
-
-- Reads frames from the Android device's back camera using CameraX.
-- Preprocesses frames for a 640 × 640 YOLO model input.
-- Runs on-device inference with the bundled YOLOv8n TensorFlow Lite model through LiteRT's GPU accelerator.
-- Decodes detections across the model's 80 COCO classes.
-- Filters duplicate detections with class-aware non-maximum suppression.
-- Divides the image horizontally into **left**, **centre**, and **right** regions.
-- Stabilises detections and direction changes across consecutive inference frames.
-- Draws bounding boxes, class labels, and confidence values over the camera preview.
-- Uses Android Text-to-Speech to announce a selected object and its direction.
-
-## How the pipeline works
+## Processing pipeline
 
 ```mermaid
 flowchart TD
-    A[CameraX back-camera feed] --> B[ImageAnalysis]
-    B --> C[Frame preprocessing]
-    C --> D[640 × 640 RGB tensor]
-    D --> E[YOLOv8n via LiteRT GPU]
-    E --> F[Output decoding]
-    F --> G[Confidence filtering + class-aware NMS]
-    G --> H[Detection stabilisation]
-    H --> I[Left / centre / right analysis]
-    I --> J[Bounding-box overlay]
-    I --> K[Android Text-to-Speech]
+    A[CameraX] --> B[Frame preprocessing]
+    B --> C[640 × 640 input tensor]
+    C --> D[YOLO model via LiteRT]
+    D --> E[Decode and filter detections]
+    E --> F[Stabilise detections]
+    F --> G[Estimate left / centre / right]
+    G --> H[Visual overlay]
+    G --> I[Text-to-Speech]
 ```
 
-### Detection and feedback flow
+## Technology
 
-1. **Capture:** CameraX supplies frames from the back camera. The analysis pipeline uses `STRATEGY_KEEP_ONLY_LATEST` to avoid building up a queue of stale frames.
-2. **Preprocess:** The image is rotated as needed, resized with aspect ratio preserved, letterboxed to 640 × 640, converted to RGB, and normalised to floating-point values in the 0–1 range.
-3. **Infer:** LiteRT executes the YOLOv8n model using the GPU accelerator.
-4. **Decode and filter:** The detector decodes the model output, applies a 0.40 confidence threshold, then performs class-aware NMS with an IoU threshold of 0.45. At most 10 detections are retained per inference.
-5. **Stabilise:** A class must appear in two consecutive AI frames before it is treated as confirmed.
-6. **Locate horizontally:** The frame is split into three zones. The centre zone spans approximately 35%–65% of the model-frame width; positions outside it are classified as left or right. A changed direction must persist across consecutive frames before the new direction is accepted.
-7. **Respond:** Confirmed detections are drawn on the preview and passed to Android Text-to-Speech. The announcer selects the highest-confidence eligible detection and applies a four-second cooldown per class-and-direction pair.
-
-## Technology stack
-
-| Area | Technology |
+| Component | Implementation |
 |---|---|
-| Application | Native Android |
-| Language | Kotlin |
-| UI | Jetpack Compose |
+| Platform | Native Android, min API 26 |
+| Language / UI | Kotlin, Jetpack Compose |
 | Camera | CameraX 1.5.3 |
 | On-device inference | Google AI Edge LiteRT 2.1.0 |
-| Detection model | YOLOv8n, TensorFlow Lite format |
-| Voice feedback | Android Text-to-Speech |
-| Build system | Gradle 9.6.0 |
-| Android Gradle Plugin | 9.4.1 |
-| Minimum Android SDK | API 26 |
-| Compile / target SDK | API 37 |
-| Java source compatibility | Java 11 |
+| Detection model | YOLOv8n in TensorFlow Lite format (not included; see [MODEL.md](MODEL.md)) |
+| Voice | Android Text-to-Speech |
+| Build | Gradle 9.6.0, Android Gradle Plugin 9.4.1 |
 
-## Repository status
+## Getting started
 
-The implementation has been reviewed from the supplied Android Studio project archive. This first GitHub update publishes the project documentation; the full application source is still being prepared for a clean repository release.
+1. Install Android Studio and the Android SDK required by this project (API 37).
+2. Clone this repository and open the project root in Android Studio.
+3. Read [MODEL.md](MODEL.md) and obtain a model file only from a source whose terms permit your intended use.
+4. Place the authorised model at `app/src/main/assets/yolov8n.tflite`.
+5. Sync Gradle, connect an Android device running Android 8.0 (API 26) or later, and run the `app` configuration.
+6. Grant camera permission when prompted.
 
-The source archive contained generated Gradle state, build outputs, an APK, and machine-specific IDE files. Those items should not be committed as application source. The source release should contain the Kotlin code, Android resources, Gradle configuration, wrapper files, and the model only after its origin and redistribution terms are documented.
+**Important:** The model file is intentionally not committed. The application expects the file at the path above. The current implementation requests LiteRT GPU acceleration and does not yet provide a CPU fallback; devices without compatible GPU delegate support may fail to initialise inference.
 
-## Current implementation details
+## Tests and verification
 
-| Component | Current behaviour |
-|---|---|
-| Camera analysis | Back camera; latest-frame strategy |
-| AI processing interval | Approximately one inference cycle every 500 ms |
-| Model input | 640 × 640 RGB, normalised float values |
-| Model classes | 80 COCO categories |
-| Confidence threshold | 0.40 |
-| NMS IoU threshold | 0.45 |
-| Maximum retained detections | 10 per inference |
-| Detection confirmation | Two consecutive AI frames, tracked by class |
-| Position zones | Left / centre / right |
-| Direction-change confirmation | Two consecutive AI frames |
-| Voice language | English (US) preference |
-| Voice rate | 1.1× |
-| Announcement policy | Highest-confidence eligible detection; one announcement per AI cycle |
-| Repeat suppression | Four seconds per class-and-direction pair |
+The repository is being prepared with JVM unit tests for detection stabilisation and horizontal position analysis. A GitHub Actions workflow is intended to run the unit-test task on pushes and pull requests. A green CI run only verifies the checks executed in that workflow; it does not establish real-world detection accuracy, device compatibility, accessibility, or safety.
 
-These values describe the current code configuration; they are **not** claims of measured accuracy, latency, or real-world reliability.
-
-## Build and run
-
-Once the application source has been published to this repository:
-
-1. Install Android Studio with Android SDK Platform 37.
-2. Open the project root in Android Studio.
-3. Allow Gradle to sync and download the configured dependencies.
-4. Connect an Android device running Android 8.0 (API 26) or later.
-5. Grant camera permission when prompted.
-6. Run the `app` configuration.
-
-The project requests the LiteRT GPU accelerator when loading the model. The current implementation does not provide a CPU fallback, so compatible GPU delegate support is required for inference.
+No verified field-test results, accuracy benchmark, latency benchmark, battery measurements, or user-study results are currently published. Add genuine screenshots and measured results only after testing the app on physical devices.
 
 ## Known limitations
 
-- **No distance estimation:** left / centre / right describes horizontal image position only. It does not tell the user how far away an object is.
-- **No obstacle avoidance:** the app does not calculate collision risk, safe paths, or walking instructions.
-- **Class-based stabilisation:** detections are stabilised by class ID, not by unique object tracking. Multiple objects of the same class are not independently tracked.
-- **GPU dependency:** model loading requests GPU acceleration; a CPU fallback is not implemented.
-- **Voice availability:** English voice output depends on the speech engine and language data installed on the device.
-- **Limited automated tests:** the included test files are Android Studio template tests; they do not validate the object-detection pipeline.
-- **No published field results:** accuracy, device compatibility, latency, battery consumption, and usability have not yet been established through documented testing.
+- Horizontal image position is not physical distance or direction-of-travel guidance.
+- Objects are stabilised by class ID, not tracked as unique physical instances.
+- Multiple objects of the same class are not independently tracked.
+- GPU delegate support is currently required; CPU fallback is not implemented.
+- Detection can fail due to lighting, occlusion, motion blur, camera angle, model limitations, or device performance.
+- English voice output depends on the speech engine and language data installed on the device.
 
 ## Roadmap
 
-- [ ] Publish the cleaned Android Studio source project.
-- [ ] Document the YOLOv8n model's origin and applicable licence.
-- [ ] Add unit tests for preprocessing, output decoding, NMS, position analysis, and stabilisation.
-- [ ] Add a CPU fallback or clearly validate supported GPU devices.
-- [ ] Test on multiple Android devices and publish measured results.
-- [ ] Add genuine application screenshots and a short demonstration video.
-- [ ] Evaluate object-instance tracking and more useful spoken feedback.
+- [ ] Publish the cleaned Android application source and Gradle project files.
+- [ ] Add unit tests and verify the automated workflow.
+- [ ] Confirm the exact model source and redistribution licence.
+- [ ] Add CPU fallback and test GPU compatibility across devices.
+- [ ] Capture genuine app screenshots and record reproducible device tests.
+- [ ] Measure latency, battery use, and detection performance under documented conditions.
+- [ ] Conduct accessibility-focused testing with appropriate safeguards.
 
-## Safety note
+## Licence
 
-VisionAssit is an experimental computer-vision project. Object detection can fail because of lighting, camera angle, occlusion, motion blur, model limitations, or device performance. A missing announcement must never be interpreted as proof that an area is clear. Do not rely on this prototype for independent travel or safety-critical decisions.
-
-## Licence and model attribution
-
-No repository licence has been specified yet. Until a licence is added, the source should not be assumed to be available for reuse. The bundled model's provenance and redistribution terms also need to be documented before the model is published.
-
----
-
-<div align="center">
-
-**VisionAssit** · An Android computer-vision prototype
-
-Built with Kotlin, CameraX, LiteRT, and YOLOv8n.
-
-</div>
+Project-authored source code is intended to be licensed under the MIT License once the source release is complete. Third-party libraries remain under their respective licences. The YOLO model is excluded from this repository and is **not** covered by a project source-code licence. See [MODEL.md](MODEL.md) before obtaining or using a model.
